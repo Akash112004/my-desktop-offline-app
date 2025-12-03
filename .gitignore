@@ -1,0 +1,15 @@
+node_modules/
+dist/
+build/
+/.parcel-cache
+.vite/
+*.local
+*.log
+/.env
+/.env.local
+/.DS_Store
+couchdb_data/
+/*.tgz
+coverage/
+playwright-report/
+out/

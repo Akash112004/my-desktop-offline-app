@@ -1,0 +1,21 @@
+version: "3.8"
+services:
+  couchdb:
+    image: couchdb:3
+    container_name: couchdb
+    ports:
+      - "5984:5984"
+    environment:
+      - COUCHDB_USER=admin
+      - COUCHDB_PASSWORD=secret
+    volumes:
+      - couchdb_data:/opt/couchdb/data
+    networks:
+      - appnet
+
+volumes:
+  couchdb_data:
+
+networks:
+  appnet:
+    driver: bridge

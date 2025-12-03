@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      couchdb:
+        image: couchdb:3
+        ports: ['5984:5984']
+        options: --health-cmd="curl -f http://localhost:5984/ || exit 1" --health-interval=10s --health-timeout=5s --health-retries=5
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - name: Install deps
+        run: npm ci
+      - name: Run unit tests
+        run: npm test --silent
+      - name: Build web bundle
+        run: npm run build:web
+      - name: Start preview server
+        run: |
+          nohup npm run preview -- --port 5173 > preview.log 2>&1 &
+      - name: Wait for web server
+        run: npx wait-on http://localhost:5173
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps
+      - name: Run e2e
+        run: npx playwright test --reporter=list
+
+  package:
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+      - name: Install deps
+        run: npm ci
+      - name: Build web bundle
+        run: npm run build:web
+      - name: Build electron app
+        run: npm run build:electron
+        env:
+          CI: true
+          # Optional: provide signing secrets via repository secrets when available
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: electron-artifacts-${{ matrix.os }}
+          path: |
+            dist_electron/**
+            dist/**
